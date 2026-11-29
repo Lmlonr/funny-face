@@ -14,13 +14,21 @@ const PORT = Number(process.env.PORT ?? 3000);
 // PUBLIC_URL verilirse QR koddaki adres odur; verilmezse showroom'un açıldığı adres kullanılır.
 // .env her istekte yeniden okunur: tünel adresi değişince sunucuyu yeniden başlatmak gerekmez.
 const ENV_FILE = `${import.meta.dir}/../.env`;
-function publicUrl() {
-  let url = process.env.PUBLIC_URL;
+function envVar(name: string) {
+  let value = process.env[name];
   try {
-    const m = /^\s*PUBLIC_URL\s*=\s*"?([^"\r\n]*)"?\s*$/m.exec(readFileSync(ENV_FILE, "utf8"));
-    if (m) url = m[1];
+    const m = new RegExp(`^\\s*${name}\\s*=\\s*"?([^"\\r\\n]*)"?\\s*$`, "m").exec(readFileSync(ENV_FILE, "utf8"));
+    if (m) value = m[1];
   } catch {}
-  return url?.trim().replace(/\/+$/, "") || undefined;
+  return value?.trim() || undefined;
+}
+function publicUrl() {
+  return envVar("PUBLIC_URL")?.replace(/\/+$/, "") || undefined;
+}
+// Admin şifresi (.env'de ADMIN_PASSWORD). Verilmezse admin sayfası şifresiz açılır.
+function adminOk(key: string | null) {
+  const pw = envVar("ADMIN_PASSWORD");
+  return !pw || key === pw;
 }
 const PUBLIC_URL = publicUrl();
 
@@ -136,6 +144,11 @@ const config = {
     // Telefonların gireceği adres (showroom'daki QR kod): önce karşılama sayfası
     "/api/info": (req: Request) => Response.json({ join: `${publicUrl() ?? publicOrigin(req)}/funny` }),
 
+    // Admin şifresini doğrular (admin sayfası bağlanmadan önce sorar)
+    "/api/admin-check": {
+      POST: async (req: Request) => Response.json({ ok: adminOk(await req.text()) }),
+    },
+
     // Telefondan gelen fotoğraf (filtresiz kaydedilir)
     "/api/photo": {
       async POST(req: Request) {
@@ -162,6 +175,9 @@ const config = {
   fetch(req: Request, server: Server<WsData>) {
     const url = new URL(req.url);
     const role = url.searchParams.get("role") as Role;
+    if (url.pathname === "/ws" && role === "admin" && !adminOk(url.searchParams.get("key"))) {
+      return new Response("Unauthorized", { status: 401 });
+    }
     if (url.pathname === "/ws" && ROLES.includes(role) && server.upgrade(req, { data: { role } })) return;
     return new Response("Not found", { status: 404 });
   },

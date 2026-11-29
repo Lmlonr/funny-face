@@ -1,59 +1,86 @@
 # homework-funny-face
 
-Etkinlikler için bir fotoğraf kabini ve gösteri sistemi. Katılımcılar telefonlarıyla fotoğraf çeker. Fotoğraflar büyük ekranda (showroom) gerçek zamanlı olarak belirir ve bir yörüngede döner. Gösteri başlatılınca film jeneriği gibi bir final oynar: her fotoğrafa rastgele bir meme filtresi uygulanır.
+A photo booth and show system for events. Guests take photos with their phones. The photos appear on a big screen (the showroom) in real time and circle in an orbit. When the show starts, a finale plays like movie credits: each photo gets a random meme filter.
 
-Bun, React ve MediaPipe (Google'ın yüz bulma modeli) ile yapıldı.
+Built with Bun, React and MediaPipe (Google's face detection model).
 
-## Sayfalar
+## Live demo
 
-| Adres | Ne işe yarar |
+**https://test.arkhe.build** (works only while the host computer is running the server)
+
+- Phone: https://test.arkhe.build/funny (or scan the QR code on the showroom)
+- Big screen: https://test.arkhe.build/showroom
+- Admin: https://test.arkhe.build/admin (password protected)
+
+## Pages
+
+| Path | What it does |
 | --- | --- |
-| `/camera` | Telefonla fotoğraf çekme (filtresiz önizleme) |
-| `/showroom` | Büyük ekran: fotoğraflar canlı gelir, sırayla sahneye çıkar, yörüngede döner. "Başlat" ile gösteri başlar (iki kez onay ister) |
-| `/admin` | QR kod ekranını açma/kapama, bağlı cihazlar, fotoğraf sayısı, tüm fotoğrafları silme |
+| `/funny` | Welcome page with emojis ("Welcome to FUNNY FACE"); "YES" leads to `/camera`. `/` and the QR code open this page |
+| `/camera` | Take a photo with your phone (preview without filters) |
+| `/showroom` | Big screen: photos arrive live, take the stage one by one, and circle in orbit. "Start" begins the show (asks for confirmation twice) |
+| `/admin` | Turn the QR code screen on/off, connected devices, photo count, delete all photos |
 
-## Çalıştırma
+## Running
 
 ```bash
 bun install
 bun dev
 ```
 
-Sunucu `http://localhost:3000` adresinde açılır.
+The server runs at `http://localhost:3000`.
 
-Telefonun kamerası sadece HTTPS'te çalışır. Bu yüzden telefonlar bir tünel (örneğin Cloudflare Tunnel ya da ngrok) üzerinden bağlanır. QR kodda tünel adresinin görünmesi için iki yol var:
+The phone camera only works over HTTPS, so phones connect through a tunnel (for example Cloudflare Tunnel or ngrok). There are three ways to make the QR code show the tunnel address:
 
-- Showroom'u tünel adresinden aç.
-- Ya da sunucuyu tünel adresiyle başlat:
+- Put it in a `.env` file in the project root (recommended):
 
-```bash
-PUBLIC_URL=https://<tünel-adresi> bun dev
+  ```
+  PUBLIC_URL=https://<tunnel-address>
+  ```
+
+  The server re-reads `.env` on every request, so when the tunnel address changes you only need to edit this file and refresh the showroom. No restart needed. `.env` is not committed to git.
+- Or start the server with the tunnel address:
+
+  ```bash
+  PUBLIC_URL=https://<tunnel-address> bun dev
+  ```
+
+- Or open the showroom from the tunnel address. Without `PUBLIC_URL`, the QR code uses the address the showroom was opened from.
+
+### Admin password
+
+Set a password for the admin page in `.env`:
+
+```
+ADMIN_PASSWORD=<your-password>
 ```
 
-## Nasıl çalışır
+The admin page asks for it before connecting, and the server rejects admin connections without it. If `ADMIN_PASSWORD` is not set, the admin page is open to anyone who can reach the server.
 
-- Fotoğraflar `photos/` klasörüne `1.jpg`, `2.jpg`, … olarak kaydedilir. Bu klasör git'e girmez.
-- En fazla 60 fotoğraf kabul edilir. Fotoğraf sayısı 30'a gelince ekrandaki her şey bir kez dağılır. Dönüş hızı da 30 fotoğrafta tam hıza ulaşır.
-- Gösteri şu sırayla ilerler:
-  1. Fotoğraflar durur, beyazlaşıp yıldıza dönüşür.
-  2. Kamera aşağı iner: "You are the star." … "But not today."
-  3. Her kişi için fotoğraf ile meme birleşiyormuş gibi görünür ve filtrelenmiş fotoğraf çıkar.
-  4. Yapımcılar ve son ekran gelir.
+## How it works
 
-## Yeni filtre eklemek
+- Photos are saved to the `photos/` folder as `1.jpg`, `2.jpg`, … This folder is not committed to git.
+- At most 60 photos are accepted. When the photo count reaches 30, everything on the screen scatters once. The rotation speed also reaches full speed at 30 photos.
+- The show runs in this order:
+  1. The photos stop, turn white and become stars.
+  2. The camera moves down: "You are the star." … "But not today."
+  3. For each person, the photo and a meme appear to merge, and the filtered photo comes out.
+  4. The credits and the end screen appear.
 
-Filtreler [`src/filter.ts`](src/filter.ts) içinde. Her filtre iki parçadan oluşur: yüze çizilen bir `draw` fonksiyonu ve ona benzeyen bir meme görseli.
+## Adding a new filter
 
-1. Meme görselini `src/memes/` içine koy. Sunucu onu `/memes/<dosya adı>` adresinden verir.
-2. Yüze çizen bir `draw` fonksiyonu yaz. Örnekler: `drawClown`, `drawPoliteCat`.
-3. `FILTERS` listesine `{ id, name, meme, draw }` olarak ekle.
+Filters live in [`src/filter.ts`](src/filter.ts). Each filter has two parts: a `draw` function that draws on the face, and a meme image it resembles.
 
-Filtreler tekrarsız dağıtılır: tüm filtreler birer kez kullanılmadan aynı filtre tekrar gelmez.
+1. Put the meme image in `src/memes/`. The server serves it at `/memes/<file name>`.
+2. Write a `draw` function that draws on the face. Examples: `drawClown`, `drawPoliteCat`.
+3. Add it to the `FILTERS` list as `{ id, name, meme, draw }`.
 
-## Dosyalar
+Filters are dealt without repeats: the same filter does not come up again until every filter has been used once.
 
-- `src/index.ts`: sunucu (fotoğraf yükleme, WebSocket, admin komutları)
-- `src/showroom.tsx`, `src/physics.ts`: büyük ekran ve yörünge fiziği
-- `src/cinema.tsx`: gösteri ve jenerik
-- `src/filter.ts`, `src/memes/`: filtreler ve meme görselleri
-- `src/camera.tsx`, `src/admin.tsx`: telefon ve admin sayfaları
+## Files
+
+- `src/index.ts`: server (photo upload, WebSocket, admin commands)
+- `src/showroom.tsx`, `src/physics.ts`: big screen and orbit physics
+- `src/cinema.tsx`: the show and credits
+- `src/filter.ts`, `src/memes/`: filters and meme images
+- `src/camera.tsx`, `src/admin.tsx`: phone and admin pages

@@ -889,6 +889,25 @@ button.row:disabled {
   cursor: default;
 }
 
+/* Admin şifre ekranı */
+.login input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.login button.row {
+  color: #0a84ff;
+}
+.login .err {
+  margin: 8px 16px;
+  color: #ff453a;
+  font-size: 15px;
+}
+
 /* Kamera inerken yukarı kayan seyrek yıldızlar */
 .starfield {
   position: absolute;
